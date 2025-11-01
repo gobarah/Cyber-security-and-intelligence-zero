@@ -1,0 +1,712 @@
+import sys
+import time
+import subprocess
+import os 
+import socket 
+import hashlib 
+import random 
+import platform 
+import ipaddress
+from concurrent.futures import ThreadPoolExecutor # مطلوب لفحص البورتات بسرعة
+
+try:
+    # المكتبات الأساسية
+    import requests
+    from colorama import Fore, Style, init
+    import whois 
+    import psutil
+    
+    init(autoreset=True) 
+
+except ImportError:
+    print("\n" + Fore.RED + "=============================================")
+    print(Fore.RED + Style.BRIGHT + "[!] خطأ: المكتبات الأساسية غير مثبتة!")
+    print(Fore.YELLOW + "[!] يرجى تنفيذ الأمر التالي (يفضل في بيئة افتراضية):")
+    print(Fore.CYAN + "=============================================")
+    print(Fore.WHITE + "    pip install requests colorama python-whois psutil --break-system-packages") 
+    print(Fore.CYAN + "=============================================")
+    sys.exit(1)
+
+# تصميم الشعار 
+def print_logo():
+    print(Fore.RED + Style.BRIGHT + "=======================================================")
+    print(Fore.YELLOW + Style.BRIGHT + "   ______  ______ ______ ______ ")
+    print(Fore.RED + Style.BRIGHT + r"  / ____/ / ____// __ \ / ____/")
+    print(Fore.CYAN + Style.BRIGHT + r" / / __  / / __ / / / / / __  ")
+    print(Fore.YELLOW + Style.BRIGHT + r"/ // / / // // // / // /  ")
+    print(Fore.RED + Style.BRIGHT + r"// \/ \/ \_/   ")
+    print(Fore.RED + Style.BRIGHT + "=======================================================")
+    print(Fore.YELLOW + Style.BRIGHT + "            [ أداة الحماية و الإستعلام ]")
+    print(Fore.RED + Style.BRIGHT + "=======================================================")
+
+# --- دوال الأدوات الحقيقية (المحدثة) ---
+
+# دالة وهمية للوظائف غير المكتوبة بعد
+def placeholder_function(tool_name):
+    print(Fore.RED + Style.BRIGHT + f"\n[!] الأداة {tool_name} قيد التطوير أو غير مدعومة بالكامل.")
+    print(Fore.YELLOW + "[*] ستعود للقائمة الرئيسية خلال 3 ثوان...")
+    time.sleep(3)
+
+
+# 1. Password Strength Tester (حقيقي) - اختبار قوة كلمة المرور
+def password_strength_tester():
+    print(Fore.GREEN + Style.BRIGHT + "\n--- [ 1 ] Password Strength Tester (اختبار القوة - حقيقي) ---")
+    
+    wordlist_path = input(Fore.CYAN + "أدخل مسار ملف كلمات المرور للاختبار: " + Style.RESET_ALL).strip()
+    
+    if not os.path.exists(wordlist_path):
+        print(Fore.RED + "[!] لم يتم العثور على ملف كلمات المرور في المسار المحدد.")
+        time.sleep(2)
+        return
+
+    try:
+        with open(wordlist_path, 'r') as f:
+            passwords = [line.strip() for line in f if line.strip()]
+    except Exception as e:
+        print(Fore.RED + f"[!] فشل قراءة الملف: {e}")
+        time.sleep(2)
+        return
+
+    print(Fore.YELLOW + f"[*] بدء اختبار قوة {len(passwords)} كلمة مرور...")
+    weak_count = 0
+    
+    for password in passwords:
+        is_too_short = len(password) < 8
+        has_upper = any(c.isupper() for c in password)
+        has_lower = any(c.islower() for c in password)
+        has_digit = any(c.isdigit() for c in password)
+        is_complex = has_upper and has_lower and has_digit
+        is_common_pattern = password.lower() in ["password", "123456", "qwerty", "admin", "111111"]
+        
+        if is_too_short or is_common_pattern or not is_complex:
+            weak_count += 1
+            # عرض أول 20 حرف فقط لكلمة المرور الطويلة
+            display_pass = password[:20] + '...' if len(password) > 20 else password
+            print(Fore.RED + f"[-] ضعيفة: {display_pass}")
+            
+            reasons = []
+            if is_too_short: reasons.append("قصير جداً (< 8)")
+            if is_common_pattern: reasons.append("شائع جداً")
+            if not is_complex: reasons.append("تفتقر للتعقيد")
+            
+            print(Fore.RED + f"    (السبب: {', '.join(reasons)})")
+        
+    print(Fore.CYAN + "-------------------------------------------------------")
+    print(Fore.GREEN + Style.BRIGHT + f"[+] انتهى الاختبار. تم اختبار {len(passwords)} كلمة مرور.")
+    
+    if weak_count > 0:
+        print(Fore.RED + Style.BRIGHT + f"[!] تم العثور على {weak_count} كلمة مرور ضعيفة في القائمة.")
+    else:
+        print(Fore.GREEN + Style.BRIGHT + "[!] لم يتم العثور على كلمات مرور ضعيفة/شائعة.")
+        
+    print(Fore.YELLOW + "--- نهاية Password Strength Tester ---")
+    time.sleep(2)
+
+# 6. Public IP Info (حقيقي)
+def public_ip_info():
+    print(Fore.YELLOW + Style.BRIGHT + "\n--- [ 6 ] Public IP Info (حقيقي) ---")
+    try:
+        response = requests.get('https://api64.ipify.org?format=json', timeout=5)
+        ip = response.json().get('ip')
+        print(Fore.GREEN + f"[+] عنوان IP العام: {ip}")
+    except requests.exceptions.RequestException:
+        print(Fore.RED + "[!] فشل الاتصال للحصول على IP العام.")
+    time.sleep(2)
+
+# 7. Port Scanner (حقيقي) - فحص المنافذ
+def port_scanner():
+    print(Fore.GREEN + Style.BRIGHT + "\n--- [ 7 ] Port Scanner (حقيقي) ---")
+    target_ip = input(Fore.CYAN + "أدخل عنوان IP المستهدف أو النطاق: " + Style.RESET_ALL).strip()
+    if not target_ip:
+        print(Fore.RED + "[!] لا يمكن ترك الحقل فارغًا.")
+        time.sleep(1)
+        return
+        
+    try:
+        # تحليل النطاق إلى IP
+        ip_addr = socket.gethostbyname(target_ip)
+    except socket.gaierror:
+        print(Fore.RED + "[!] فشل تحليل النطاق إلى عنوان IP.")
+        time.sleep(1)
+        return
+
+    # منافذ شائعة للفحص
+    ports_to_check = [21, 22, 23, 25, 53, 80, 110, 135, 139, 143, 443, 445, 3389, 8080]
+    print(Fore.YELLOW + f"[*] بدء فحص المنافذ الشائعة لـ {ip_addr}...")
+    
+    open_ports = []
+
+    def check_port(ip, port):
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.settimeout(0.5) # مهلة قصيرة
+            result = sock.connect_ex((ip, port))
+            sock.close()
+            if result == 0:
+                return port
+        except:
+            pass
+        return None
+
+    # استخدام ThreadPoolExecutor لتسريع عملية الفحص
+    with ThreadPoolExecutor(max_workers=50) as executor:
+        futures = [executor.submit(check_port, ip_addr, port) for port in ports_to_check]
+        for future in futures:
+            port = future.result()
+            if port is not None:
+                open_ports.append(port)
+                
+    if open_ports:
+        print(Fore.GREEN + Style.BRIGHT + "[+] المنافذ المفتوحة:")
+        print(Fore.GREEN + ", ".join(map(str, sorted(open_ports))))
+    else:
+        print(Fore.RED + "[!] لم يتم العثور على منافذ مفتوحة في النطاق المحدد.")
+        
+    print(Fore.YELLOW + "--- نهاية Port Scanner ---")
+    time.sleep(2)
+
+# 8. Web Header Analyzer (حقيقي) - لمعرفة نوع الخادم وتكنولوجياته
+def web_header_analyzer():
+    print(Fore.GREEN + Style.BRIGHT + "\n--- [ 8 ] Web Header Analyzer (حقيقي) ---")
+    target_url = input(Fore.CYAN + "أدخل رابط الموقع (مثال: https://google.com): " + Style.RESET_ALL).strip()
+    if not target_url.startswith(('http://', 'https://')):
+        target_url = 'https://' + target_url
+
+    try:
+        response = requests.get(target_url, timeout=10)
+        
+        print(Fore.YELLOW + f"[*] تحليل رؤوس HTTP لـ {target_url}...")
+        
+        security_headers = {
+            'Strict-Transport-Security': Fore.CYAN + 'HSTS (يفرض HTTPS)',
+            'Content-Security-Policy': Fore.CYAN + 'CSP (يمنع XSS)',
+            'X-Frame-Options': Fore.CYAN + 'XFO (يمنع النقر الخاطف)',
+        }
+        
+        print(Fore.GREEN + "\n[+] رؤوس المعلومات الأساسية (يكشف عن نوع الخادم):")
+        for header, description in [
+            ('Server', 'نظام/برنامج الخادم'),
+            ('X-Powered-By', 'التكنولوجيا المستخدمة'),
+            ('Content-Type', 'نوع المحتوى'),
+        ]:
+            value = response.headers.get(header)
+            color = Fore.WHITE if value else Fore.RED
+            print(f"  {Fore.MAGENTA}{header:<25}{color}: {value if value else 'غير موجود'}")
+            
+        print(Fore.GREEN + "\n[+] رؤوس الأمان (للدفاع):")
+        for header, description in security_headers.items():
+            value = response.headers.get(header)
+            color = Fore.GREEN if value else Fore.RED
+            status = f"موجود: {value[:30]}..." if value else "مفقود"
+            print(f"  {Fore.MAGENTA}{header:<25}{color}: {status} ({description})")
+            
+    except requests.exceptions.RequestException as e:
+        print(Fore.RED + f"[!] فشل الاتصال/التحليل: {e}")
+        
+    print(Fore.YELLOW + "--- نهاية Web Header Analyzer ---")
+    time.sleep(2)
+
+# 9. Local IP Finder (حقيقي)
+def local_ip_finder():
+    print(Fore.YELLOW + Style.BRIGHT + "\n--- [ 9 ] Local IP Finder (حقيقي) ---")
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80)) 
+        local_ip = s.getsockname()[0]
+        s.close()
+        print(Fore.GREEN + f"[+] عنوان IP المحلي: {local_ip}")
+    except Exception as e:
+        print(Fore.RED + f"[!] فشل الحصول على IP المحلي: {e}")
+    time.sleep(2)
+
+# 10. Banner Grabbing (حقيقي)
+def banner_grabbing():
+    print(Fore.BLUE + Style.BRIGHT + "\n--- [ 10 ] Banner Grabbing (حقيقي) ---")
+    target = input(Fore.CYAN + "أدخل IP أو النطاق المستهدف: " + Style.RESET_ALL).strip()
+    port = int(input(Fore.CYAN + "أدخل المنفذ (عادةً 80، 443، 21): " + Style.RESET_ALL).strip() or 80)
+    
+    try:
+        ip = socket.gethostbyname(target)
+    except socket.gaierror:
+        print(Fore.RED + "[!] فشل تحليل النطاق إلى عنوان IP.")
+        time.sleep(1)
+        return
+        
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(3)
+        sock.connect((ip, port))
+        
+        # إرسال طلب للحصول على بانر
+        if port == 80 or port == 443:
+            sock.send(b'HEAD / HTTP/1.1\r\nHost: %s\r\n\r\n' % ip.encode())
+        
+        banner = sock.recv(1024)
+        sock.close()
+        
+        print(Fore.GREEN + f"\n[+] بانر/استجابة المنفذ {port} لـ {ip}:")
+        print(Fore.WHITE + banner.decode('utf-8', errors='ignore').strip())
+        
+    except socket.timeout:
+        print(Fore.RED + "[!] انتهت مهلة الاتصال أو المنفذ مغلق.")
+    except Exception as e:
+        print(Fore.RED + f"[!] حدث خطأ أثناء جلب البانر: {e}")
+        
+    print(Fore.YELLOW + "--- نهاية Banner Grabbing ---")
+    time.sleep(2)
+
+# 12. Basic Hash Cracker (MD5) - حقيقي
+def basic_hash_cracker():
+    print(Fore.YELLOW + Style.BRIGHT + "\n--- [ 12 ] Basic Hash Cracker (MD5 - حقيقي) ---")
+    target_hash = input(Fore.CYAN + "أدخل التجزئة (MD5 Hash) المستهدفة: " + Style.RESET_ALL).strip().lower()
+    if len(target_hash) != 32:
+        print(Fore.RED + "[!] تجزئة MD5 يجب أن تكون 32 حرفاً سداسياً عشرياً.")
+        time.sleep(2)
+        return
+        
+    wordlist_path = input(Fore.CYAN + "أدخل مسار قائمة الكلمات (Wordlist): " + Style.RESET_ALL).strip()
+    
+    if not os.path.exists(wordlist_path):
+        print(Fore.RED + "[!] لم يتم العثور على ملف قائمة الكلمات في المسار المحدد.")
+        time.sleep(2)
+        return
+
+    try:
+        with open(wordlist_path, 'r') as f:
+            wordlist = [line.strip() for line in f]
+    except Exception as e:
+        print(Fore.RED + f"[!] فشل قراءة قائمة الكلمات: {e}")
+        time.sleep(2)
+        return
+
+    print(Fore.GREEN + f"[*] بدء التخمين على {len(wordlist)} كلمة...")
+    found = False
+    
+    for word in wordlist:
+        hashed_word = hashlib.md5(word.encode('utf-8')).hexdigest()
+        
+        if hashed_word == target_hash:
+            print(Fore.GREEN + Style.BRIGHT + f"\n[!] تم اختراق التجزئة بنجاح!")
+            print(Fore.YELLOW + f"[+] كلمة السر: {word}")
+            found = True
+            break
+            
+    if not found:
+        print(Fore.RED + "\n[!] لم يتم العثور على كلمة السر في القائمة المقدمة.")
+        
+    print(Fore.YELLOW + "--- نهاية Basic Hash Cracker ---")
+    time.sleep(2)
+
+# 15. Whois Lookup (حقيقي)
+def whois_lookup():
+    print(Fore.YELLOW + Style.BRIGHT + "\n--- [ 15 ] Whois Lookup (حقيقي) ---")
+    domain = input(Fore.CYAN + "أدخل النطاق (مثال: google.com): " + Style.RESET_ALL)
+    if not domain:
+        print(Fore.RED + "[!] لا يمكن ترك الحقل فارغًا.")
+        time.sleep(1)
+        return
+    try:
+        print(Fore.YELLOW + "[*] جلب معلومات المالك/التسجيل (OSINT)...")
+        w = whois.whois(domain)
+        print(Fore.GREEN + "[+] تفاصيل WHOIS:")
+        print(Fore.CYAN + "---------------------------------------------")
+        for key, value in w.items():
+            # فلترة القيم الفارغة وعرضها بوضوح
+            if value:
+                print(Fore.WHITE + f"  {str(key).replace('_', ' ').title()}: {value}")
+        print(Fore.CYAN + "---------------------------------------------")
+    except Exception as e:
+        print(Fore.RED + f"[!] خطأ أثناء الاستعلام: {e}")
+    time.sleep(2)
+
+# 16. Traceroute (حقيقي - يعتمد على أمر النظام)
+def traceroute_tool():
+    print(Fore.YELLOW + Style.BRIGHT + "\n--- [ 16 ] Traceroute (تتبع المسار - حقيقي) ---")
+    target = input(Fore.CYAN + "أدخل IP أو النطاق المستهدف: " + Style.RESET_ALL)
+    if not target:
+        print(Fore.RED + "[!] لا يمكن ترك الحقل فارغًا.")
+        time.sleep(1)
+        return
+    
+    command = ['traceroute', target] if platform.system() != "Windows" else ['tracert', target]
+    
+    try:
+        print(Fore.GREEN + f"[*] بدء تتبع المسار إلى {target}...")
+        result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+        print(Fore.WHITE + result.stdout)
+    except subprocess.TimeoutExpired:
+        print(Fore.RED + "[!] انتهت مهلة التتبع.")
+    except FileNotFoundError:
+        print(Fore.RED + "[!] أمر traceroute/tracert غير موجود. يرجى تثبيته.")
+    except Exception as e:
+        print(Fore.RED + f"[!] حدث خطأ: {e}")
+    time.sleep(2)
+
+# 17. IP Geolocation (حقيقي - الطريقة الأولى)
+def ip_geolocation():
+    print(Fore.BLUE + Style.BRIGHT + "\n--- [ 17 ] IP Geolocation (تتبع الموقع - الطريقة الأولى) ---")
+    target_ip = input(Fore.YELLOW + "أدخل عنوان IP المستهدف: " + Style.RESET_ALL)
+    if not target_ip:
+        print(Fore.RED + "[!] لا يمكن ترك الحقل فارغًا.")
+        time.sleep(1)
+        return
+    
+    try:
+        geo_response = requests.get(f'http://ip-api.com/json/{target_ip}', timeout=10)
+        geo_data = geo_response.json()
+        if geo_data.get('status') == 'success':
+            print(Fore.GREEN + "\n[+] تم العثور على التفاصيل:")
+            print(Fore.CYAN + "---------------------------------------------")
+            print(Fore.WHITE + f"  الدولة: {geo_data.get('country')}")
+            print(Fore.WHITE + f"  المدينة: {geo_data.get('city')}")
+            print(Fore.WHITE + f"  مزود الخدمة (ISP): {geo_data.get('isp')}")
+            print(Fore.CYAN + "---------------------------------------------")
+        else:
+            print(Fore.RED + f"[!] تعذر جلب الموقع الجغرافي لـ {target_ip}.")
+    except requests.exceptions.RequestException:
+        print(Fore.RED + "[!] خطأ في الاتصال بخدمة الموقع الجغرافي.")
+    time.sleep(2)
+
+# 19. Ping Host (حقيقي - يعتمد على أمر النظام)
+def ping_host():
+    print(Fore.BLUE + Style.BRIGHT + "\n--- [ 19 ] Ping Host (حقيقي) ---")
+    target = input(Fore.YELLOW + "أدخل IP أو النطاق المستهدف: " + Style.RESET_ALL)
+    if not target:
+        print(Fore.RED + "[!] لا يمكن ترك الحقل فارغًا.")
+        time.sleep(1)
+        return
+    
+    count_flag = '-c 4' if platform.system() != "Windows" else '-n 4'
+    command = ['ping', count_flag, target]
+    
+    try:
+        print(Fore.GREEN + f"[*] بدء اختبار الاتصال بـ {target}...")
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        print(Fore.WHITE + result.stdout)
+    except subprocess.TimeoutExpired:
+        print(Fore.RED + "[!] انتهت مهلة الاتصال (Ping).")
+    except FileNotFoundError:
+        print(Fore.RED + "[!] أمر ping غير موجود.")
+    except Exception as e:
+        print(Fore.RED + f"[!] حدث خطأ: {e}")
+    time.sleep(2)
+
+# 21. DNS Records Enumerator (حقيقي)
+def dns_records_enumerator():
+    print(Fore.GREEN + Style.BRIGHT + "\n--- [ 21 ] DNS Records Enumerator (حقيقي) ---")
+    domain = input(Fore.CYAN + "أدخل النطاق (مثال: google.com): " + Style.RESET_ALL).strip()
+    if not domain:
+        print(Fore.RED + "[!] لا يمكن ترك الحقل فارغًا.")
+        time.sleep(1)
+        return
+    
+    print(Fore.YELLOW + f"[*] بدء جلب سجلات DNS الأساسية لـ {domain}...")
+    
+    records = {}
+    
+    # 1. سجل A (العنوان)
+    try:
+        # gethostbyname_ex يعطي قائمة بـ IPs
+        ip_addresses = socket.gethostbyname_ex(domain)[2]
+        records['A / IP Address(es)'] = ip_addresses
+    except socket.gaierror:
+        records['A / IP Address(es)'] = Fore.RED + "غير متوفر"
+    
+    # 2. سجلات MX/NS/TXT (باستخدام أمر النظام nslookup)
+    # ملاحظة: يعتمد على توفر nslookup في نظام التشغيل
+    try:
+        # جلب MX
+        mx_result = subprocess.run(['nslookup', '-q=mx', domain], capture_output=True, text=True, timeout=5)
+        mx_lines = [line.strip() for line in mx_result.stdout.split('\n') if 'mail exchanger' in line or 'MX preference' in line]
+        records['MX / Mail Exchanger(s)'] = mx_lines if mx_lines else Fore.YELLOW + "غير متوفر"
+
+        # جلب NS
+        ns_result = subprocess.run(['nslookup', '-q=ns', domain], capture_output=True, text=True, timeout=5)
+        ns_lines = [line.strip() for line in ns_result.stdout.split('\n') if 'nameserver' in line]
+        records['NS / Name Server(s)'] = ns_lines if ns_lines else Fore.YELLOW + "غير متوفر"
+        
+    except Exception:
+        records['MX/NS/TXT'] = Fore.RED + "فشل في استخدام أمر nslookup"
+
+    # عرض النتائج
+    print(Fore.GREEN + "\n[+] سجلات DNS التي تم جمعها (OSINT):")
+    print(Fore.CYAN + "-------------------------------------------------------")
+    for key, value in records.items():
+        if isinstance(value, list):
+            print(Fore.WHITE + f"  {key}:")
+            for item in value:
+                print(Fore.WHITE + f"    - {item}")
+        else:
+            print(Fore.WHITE + f"  {key}: {value}")
+    print(Fore.CYAN + "-------------------------------------------------------")
+    
+    print(Fore.YELLOW + "--- نهاية DNS Records Enumerator ---")
+    time.sleep(2)
+
+
+# 22. Web Server Info Extractor (جلب IP ونوع الجهاز/الخادم من رابط)
+def web_server_info_extractor():
+    print(Fore.RED + Style.BRIGHT + "\n--- [ 22 ] Web Server Info Extractor (حقيقي) ---")
+    target_url = input(Fore.CYAN + "أدخل رابط الموقع (مثال: https://google.com): " + Style.RESET_ALL).strip()
+    
+    if not target_url.startswith(('http://', 'https://')):
+        target_url = 'https://' + target_url
+        
+    domain = target_url.split('//')[-1].split('/')[0].split(':')[0]
+    info = {}
+    
+    # 1. جلب IP
+    try:
+        ip_address = socket.gethostbyname(domain)
+        info['Target IP'] = ip_address
+    except socket.gaierror:
+        info['Target IP'] = Fore.RED + "فشل تحليل النطاق"
+        
+    # 2. فحص البورتات الأساسية (80 و 443)
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(1)
+        if sock.connect_ex((ip_address, 443)) == 0:
+            info['Port 443 (HTTPS)'] = Fore.GREEN + "مفتوح"
+        if sock.connect_ex((ip_address, 80)) == 0:
+            info['Port 80 (HTTP)'] = Fore.GREEN + "مفتوح"
+        sock.close()
+    except Exception:
+        info['Port Status'] = Fore.RED + "خطأ في الفحص"
+
+    # 3. جلب معلومات الجهاز (Server/OS/Device Type) عبر الرؤوس
+    try:
+        response = requests.get(target_url, timeout=5)
+        server_header = response.headers.get('Server')
+        x_powered_by = response.headers.get('X-Powered-By')
+        
+        # استنتاج بسيط لنظام التشغيل/نوع الجهاز من Server Header
+        if server_header:
+            os_type = "Linux/Unix" if 'apache' in server_header.lower() or 'nginx' in server_header.lower() else "Windows" if 'iis' in server_header.lower() else "غير مؤكد"
+            info['Server/OS Type (via Header)'] = Fore.WHITE + f"{server_header} ({os_type})"
+        else:
+            info['Server/OS Type (via Header)'] = Fore.WHITE + "غير محدد"
+            
+        info['Backend Technology'] = Fore.WHITE + (x_powered_by or "غير محدد")
+        
+    except requests.exceptions.RequestException:
+        info['Server/OS Type (via Header)'] = Fore.RED + "فشل جلب الرؤوس"
+
+    # 4. عرض النتائج
+    print(Fore.GREEN + "\n[+] معلومات خادم الويب التي تم جمعها:")
+    print(Fore.CYAN + "-------------------------------------------------------")
+    for key, value in info.items():
+        print(Fore.WHITE + f"  {key:<30}: {value}")
+    print(Fore.CYAN + "-------------------------------------------------------")
+    
+    print(Fore.YELLOW + "--- نهاية Web Server Info Extractor ---")
+    time.sleep(2)
+
+
+# 33. Device Info Collector (حقيقي - معلومات الجهاز الأخلاقية)
+def device_info_collector():
+    print(Fore.YELLOW + Style.BRIGHT + "\n--- [ 33 ] Device Info Collector (معلومات الجهاز الأخلاقية - حقيقي) ---")
+    info = {}
+    info['Hostname'] = socket.gethostname()
+    info['OS_Release'] = platform.system() + " " + platform.release()
+    try: 
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80)) 
+        info['Local_IP'] = s.getsockname()[0]
+        s.close()
+    except:
+        info['Local_IP'] = "N/A"
+    try: 
+        response = requests.get('https://api64.ipify.org?format=json', timeout=5)
+        info['Public_IP'] = response.json().get('ip', 'N/A')
+    except:
+        info['Public_IP'] = "N/A (فشل الاتصال)"
+    try: 
+        battery = psutil.sensors_battery()
+        info['Battery_Percent'] = f"{battery.percent}%" if battery else "N/A (جهاز مكتبي)"
+    except:
+        info['Battery_Percent'] = "N/A"
+    
+    print(Fore.GREEN + "\n[+] تم تجميع المعلومات الأساسية للجهاز (للدفاع):")
+    print(Fore.CYAN + "-------------------------------------------------------")
+    for key, value in info.items():
+        print(Fore.WHITE + f"  {key.replace('_', ' ').title()}: {value}")
+    print(Fore.CYAN + "-------------------------------------------------------")
+    print(Fore.YELLOW + "--- نهاية Device Info Collector ---")
+    time.sleep(2)
+
+# 34. Advanced Geo-IP (حقيقي - الطريقة الثانية لتتبع الموقع الجغرافي)
+def advanced_geo_ip():
+    print(Fore.BLUE + Style.BRIGHT + "\n--- [ 34 ] Advanced Geo-IP (تتبع متقدم + ISP - حقيقي) ---")
+    target_ip = input(Fore.YELLOW + "أدخل عنوان IP المستهدف: " + Style.RESET_ALL)
+    if not target_ip:
+        print(Fore.RED + "[!] لا يمكن ترك الحقل فارغًا.")
+        time.sleep(1)
+        return
+        
+    print(Fore.CYAN + f"[*] جلب المعلومات الجغرافية باستخدام خدمة IP-API.com لـ {target_ip}...")
+    try:
+        api_url = f"http://ip-api.com/json/{target_ip}?fields=status,country,city,regionName,isp,org,mobile,proxy,query"
+        geo_response = requests.get(api_url, timeout=10)
+        geo_data = geo_response.json()
+        if geo_data.get('status') == 'success':
+            print(Fore.GREEN + "\n[+] تفاصيل التتبع المتقدم (OSINT):")
+            print(Fore.CYAN + "---------------------------------------------")
+            print(Fore.WHITE + f"  الدولة: {geo_data.get('country')}")
+            print(Fore.WHITE + f"  المدينة: {geo_data.get('city')}")
+            print(Fore.WHITE + f"  مزود الخدمة (ISP): {geo_data.get('isp')}")
+            print(Fore.WHITE + f"  المنظمة (Organization): {geo_data.get('org')}")
+            is_proxy = Fore.RED + "نعم" if geo_data.get('proxy') else Fore.GREEN + "لا"
+            print(Fore.WHITE + f"  استخدام وكيل (Proxy/VPN): {is_proxy}")
+            print(Fore.CYAN + "---------------------------------------------")
+        else:
+            print(Fore.RED + f"[!] تعذر جلب تفاصيل الموقع الجغرافي لـ {target_ip}.")
+    except requests.exceptions.RequestException:
+        print(Fore.RED + "[!] خطأ في الاتصال بخدمة الموقع الجغرافي (الطريقة الثانية).")
+    time.sleep(2)
+
+# --- القوائم (Menus) ---
+
+def print_main_menu():
+    print_logo()
+    print(Fore.CYAN + "[ اختر أداة للتشغيل !!]")
+    
+    # الأدوات الأساسية (1-17)
+    print(Fore.GREEN + "[1] Password Strength Tester (اختبار قوة كلمات المرور - حقيقي)")
+    print(Fore.MAGENTA + "[2] Spam Report Simulator (محاكاة)")
+    print(Fore.MAGENTA + "[3] Wi-Fi Monitor (محاكاة)")
+    print(Fore.BLUE + Style.BRIGHT + "[4] Privacy Mode (تشغيل/إيقاف Tor - محاكاة)")
+    print(Fore.CYAN + "[5] File Cleanup (تنظيف مؤقت - محاكاة)")
+    print(Fore.CYAN + "[6] Public IP Info (حقيقي)")
+    print(Fore.RED + "-------------------------------------------------------")
+    print(Fore.YELLOW + "[7] Port Scanner (فحص المنافذ - حقيقي) ⚡")
+    print(Fore.YELLOW + "[8] Web Header Analyzer (نوع الخادم والتكنولوجيا - حقيقي) 🌐")
+    print(Fore.YELLOW + "[9] Local IP Finder (حقيقي)")
+    print(Fore.YELLOW + "[10] Banner Grabbing (جلب البانر/البرنامج - حقيقي)")
+    print(Fore.YELLOW + "[11] Subdomain Scanner (محاكاة)")
+    print(Fore.YELLOW + "[12] Basic Hash Cracker (MD5 - حقيقي)") 
+    print(Fore.YELLOW + "[13] Robots.txt Analyzer (محاكاة)")
+    print(Fore.YELLOW + "[14] OSINT Investigator (المحقق - محاكاة)")
+    print(Fore.YELLOW + "[15] Whois Lookup (معلومات المالك/التسجيل - حقيقي)")
+    print(Fore.YELLOW + "[16] Traceroute (تتبع المسار - حقيقي)")
+    print(Fore.BLUE + Style.BRIGHT + "[17] IP Geolocation (تتبع الموقع - الطريقة الأولى - حقيقي)") 
+    print(Fore.RED + "-------------------------------------------------------")
+    
+    print(Fore.YELLOW + Style.BRIGHT + "[18] المزيد من الأدوات (18-35)") 
+    
+    print(Fore.RED + "-------------------------------------------------------")
+    print(Fore.RED + "[36] خروج") 
+    try:
+        choice = input(Fore.YELLOW + ">>> إدخال الخيار: ")
+        return choice
+    except:
+        return '36'
+
+
+def print_advanced_menu():
+    print_logo()
+    print(Fore.CYAN + "[ اختر أداة متقدمة للتشغيل (18-35) !!]")
+    print(Fore.RED + "-------------------------------------------------------")
+    
+    # أدوات القائمة الفرعية (18-35)
+    print(Fore.BLUE + Style.BRIGHT + "[18] Reverse DNS Lookup (محاكاة)")
+    print(Fore.BLUE + Style.BRIGHT + "[19] Ping Host (حقيقي)")
+    print(Fore.MAGENTA + "[20] Shodan Search (يتطلب API - محاكاة)")
+    print(Fore.YELLOW + "[21] DNS Records Enumerator (سجلات A, MX, NS - حقيقي) 📜")
+    print(Fore.RED + "[22] Web Server Info Extractor (IP ونوع الجهاز من رابط - حقيقي) 🖥")
+    print(Fore.MAGENTA + "[23] HTTP Method Tester (محاكاة)")
+    print(Fore.MAGENTA + "[24] MAC Address Vendor Lookup (محاكاة)")
+    print(Fore.MAGENTA + "[25] Password Strength Checker (محاكاة)")
+    print(Fore.MAGENTA + "[26] Nmap Script Runner (محاكاة)")
+    print(Fore.MAGENTA + "[27] Proxy/VPN Detector (محاكاة)")
+    print(Fore.MAGENTA + "[28] Fake Email Generator (محاكاة)")
+    print(Fore.MAGENTA + "[29] File Metadata Extractor (محاكاة)")
+    print(Fore.MAGENTA + "[30] Reverse IP Domain Check (محاكاة)")
+    print(Fore.MAGENTA + "[31] URL Shortener Detector (محاكاة)")
+    print(Fore.MAGENTA + "[32] Full System Info (محاكاة)")
+    
+    print(Fore.YELLOW + Style.BRIGHT + "[33] Device Info Collector (معلومات الجهاز الأخلاقية - حقيقي)") 
+    print(Fore.BLUE + Style.BRIGHT + "[34] Advanced Geo-IP (تتبع متقدم + ISP - حقيقي) 🌍")
+    print(Fore.RED + "-------------------------------------------------------")
+    print(Fore.GREEN + "[35] العودة للقائمة الرئيسية")
+    print(Fore.RED + "[36] خروج")
+    
+    try:
+        choice = input(Fore.YELLOW + ">>> إدخال الخيار (18-36): ")
+        return choice
+    except:
+        return '36'
+
+
+# --- الدالة الرئيسية (Main Logic) ---
+
+def main():
+    while True:
+        main_choice = print_main_menu()
+        
+        # خيارات القائمة الرئيسية (1-17)
+        if main_choice == '1':
+            password_strength_tester()
+        elif main_choice == '6':
+            public_ip_info()
+        elif main_choice == '7':
+            port_scanner()
+        elif main_choice == '8':
+            web_header_analyzer()
+        elif main_choice == '9':
+            local_ip_finder()
+        elif main_choice == '10':
+            banner_grabbing()
+        elif main_choice == '12':
+            basic_hash_cracker()
+        elif main_choice == '15':
+            whois_lookup()
+        elif main_choice == '16':
+            traceroute_tool()
+        elif main_choice == '17':
+            ip_geolocation()
+        
+        # خيارات وهمية في القائمة الرئيسية
+        elif main_choice in ['2', '3', '4', '5', '11', '13', '14']:
+            placeholder_function(f"الأداة رقم {main_choice}")
+        
+        # خيار القائمة الفرعية
+        elif main_choice == '18':
+            while True:
+                advanced_choice = print_advanced_menu()
+                
+                if advanced_choice == '35': 
+                    break
+                elif advanced_choice == '36': 
+                    print(Fore.YELLOW + "\n[!] خروج من أداة ZERO. إلى اللقاء!")
+                    sys.exit(0)
+                
+                # تنفيذ أدوات القائمة الفرعية الحقيقية
+                elif advanced_choice == '19':
+                    ping_host()
+                elif advanced_choice == '21':
+                    dns_records_enumerator()
+                elif advanced_choice == '22':
+                    web_server_info_extractor()
+                elif advanced_choice == '33':
+                    device_info_collector()
+                elif advanced_choice == '34':
+                    advanced_geo_ip()
+                # خيارات وهمية في القائمة الفرعية
+                elif advanced_choice in [str(i) for i in range(18, 33)]:
+                    placeholder_function(f"الأداة رقم {advanced_choice}")
+                else:
+                    print(Fore.RED + "[!] خيار غير صالح. يرجى المحاولة مرة أخرى.")
+                    time.sleep(1)
+        
+        # خيار الخروج
+        elif main_choice == '36':
+            print(Fore.YELLOW + "\n[!] خروج من أداة ZERO. إلى اللقاء!")
+            sys.exit(0)
+            
+        else:
+            print(Fore.RED + "[!] خيار غير صالح. يرجى المحاولة مرة أخرى.")
+            time.sleep(1)
+
+if __name__ == "__main__":
+    main()
